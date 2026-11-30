@@ -10,6 +10,7 @@ import numpy as np
 
 EPS = 1e-10
 TWO_PI = 2.0 * math.pi
+_ROTATION_TOLERANCE = 1e-7
 _IDENTITY_3 = np.eye(3)
 _IDENTITY_3.flags.writeable = False
 
@@ -73,11 +74,16 @@ def wrap_to_pi(theta: float) -> float:
     return math.atan2(math.sin(theta), math.cos(theta))
 
 
-def is_rotation_matrix(rotation: np.ndarray, tol: float = 1e-7) -> bool:
+def is_rotation_matrix(rotation: np.ndarray, tol: float = _ROTATION_TOLERANCE) -> bool:
     """Return whether an array is a finite SO(3) rotation matrix."""
     rotation = np.asarray(rotation, dtype=np.float64)
     if rotation.shape != (3, 3) or not np.isfinite(rotation).all():
         return False
+    return _is_proper_rotation(rotation, tol)
+
+
+def _is_proper_rotation(rotation: np.ndarray, tol: float = _ROTATION_TOLERANCE) -> bool:
+    """Check orthogonality and determinant for a finite 3-by-3 matrix."""
     gram_error = (rotation.T @ rotation - _IDENTITY_3).ravel(order="K")
     return bool(
         np.sqrt(gram_error.dot(gram_error)) <= tol and abs(np.linalg.det(rotation) - 1.0) <= tol

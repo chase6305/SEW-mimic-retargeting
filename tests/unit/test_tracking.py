@@ -52,6 +52,19 @@ def test_tracking_snapshots_own_input_arrays_and_mapping(frame):
         snapshot.joints["new"] = joint
 
 
+@pytest.mark.parametrize(
+    ("orientation", "message"),
+    [
+        (np.eye(4), "orientation must be a finite array"),
+        (np.full((3, 3), np.nan), "orientation must be a finite array"),
+        (np.diag([1.0, 1.0, -1.0]), r"orientation must be a valid SO\(3\) matrix"),
+    ],
+)
+def test_joint_snapshot_rejects_invalid_orientation(orientation, message):
+    with pytest.raises(ValueError, match=message):
+        JointSample(orientation=orientation)
+
+
 @pytest.mark.parametrize("basis", [OPENXR_TO_FLU, UNITY_TO_FLU])
 def test_coordinate_conversion_preserves_physical_rotation_even_for_reflection(frame, basis):
     adapter = OpenXRAdapter({"left_wrist": "wrist"}, basis=basis, metres_per_unit=0.001)

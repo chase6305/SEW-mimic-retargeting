@@ -10,7 +10,7 @@ from types import MappingProxyType
 
 import numpy as np
 
-from ..utility import is_rotation_matrix
+from ..utility import _is_proper_rotation
 
 
 def _array(value: np.ndarray, shape: tuple[int, ...], name: str) -> np.ndarray:
@@ -23,7 +23,7 @@ def _array(value: np.ndarray, shape: tuple[int, ...], name: str) -> np.ndarray:
 
 def _rotation(value: np.ndarray, name: str) -> np.ndarray:
     result = _array(value, (3, 3), name)
-    if not is_rotation_matrix(result):
+    if not _is_proper_rotation(result):
         raise ValueError(f"{name} must be a valid SO(3) matrix")
     return result
 
