@@ -10,6 +10,8 @@ import numpy as np
 
 EPS = 1e-10
 TWO_PI = 2.0 * math.pi
+_IDENTITY_3 = np.eye(3)
+_IDENTITY_3.flags.writeable = False
 
 
 def configure_logging(level: int | str = logging.INFO) -> None:
@@ -74,11 +76,11 @@ def wrap_to_pi(theta: float) -> float:
 def is_rotation_matrix(rotation: np.ndarray, tol: float = 1e-7) -> bool:
     """Return whether an array is a finite SO(3) rotation matrix."""
     rotation = np.asarray(rotation, dtype=np.float64)
-    if rotation.shape != (3, 3) or not np.all(np.isfinite(rotation)):
+    if rotation.shape != (3, 3) or not np.isfinite(rotation).all():
         return False
+    gram_error = (rotation.T @ rotation - _IDENTITY_3).ravel(order="K")
     return bool(
-        np.linalg.norm(rotation.T @ rotation - np.eye(3), ord="fro") <= tol
-        and abs(np.linalg.det(rotation) - 1.0) <= tol
+        np.sqrt(gram_error.dot(gram_error)) <= tol and abs(np.linalg.det(rotation) - 1.0) <= tol
     )
 
 
