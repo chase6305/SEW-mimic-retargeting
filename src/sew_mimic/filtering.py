@@ -110,7 +110,7 @@ class OneEuroFilter:
         """Compute and validate the next state without changing history."""
         timestamp = float(timestamp)
         value = np.asarray(observation, dtype=np.float64)
-        if not np.isfinite(timestamp) or not np.all(np.isfinite(value)):
+        if not math.isfinite(timestamp) or not np.isfinite(value).all():
             raise ValueError("timestamp and observation must be finite")
         if self._timestamp is None:
             return _ValueState(timestamp, value.copy(), value.copy(), np.zeros_like(value))
@@ -180,7 +180,7 @@ def _rotation_quaternion(rotation: np.ndarray) -> np.ndarray:
     matrix = np.asarray(rotation, dtype=np.float64)
     trace = float(matrix.trace())
     if trace > 0.0:
-        scale = 2.0 * np.sqrt(trace + 1.0)
+        scale = 2.0 * math.sqrt(trace + 1.0)
         quaternion = np.array(
             [
                 0.25 * scale,
@@ -192,7 +192,7 @@ def _rotation_quaternion(rotation: np.ndarray) -> np.ndarray:
     else:
         index = int(matrix.diagonal().argmax())
         first, second = (index + 1) % 3, (index + 2) % 3
-        scale = 2.0 * np.sqrt(
+        scale = 2.0 * math.sqrt(
             max(0.0, 1.0 + matrix[index, index] - matrix[first, first] - matrix[second, second])
         )
         quaternion = np.empty(4)
@@ -205,7 +205,7 @@ def _rotation_quaternion(rotation: np.ndarray) -> np.ndarray:
 
 def _quaternion_rotation(quaternion: np.ndarray) -> np.ndarray:
     """Convert a scalar-first unit quaternion to SO(3)."""
-    w, x, y, z = quaternion
+    w, x, y, z = map(float, quaternion)
     return np.array(
         [
             [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w)],
