@@ -8,12 +8,11 @@ they must not be accepted as authority by a live network receiver or driver.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TextIO
-
-import numpy as np
 
 from .model import JointSample, TrackingFrame, TrackingIdentity, _index
 from .pipeline import TrackingCalibration
@@ -41,7 +40,7 @@ class TrackingTick:
 
     def __post_init__(self) -> None:
         timestamp = float(self.timestamp)
-        if not np.isfinite(timestamp):
+        if not math.isfinite(timestamp):
             raise ValueError("tick timestamp must be finite")
         object.__setattr__(self, "timestamp", timestamp)
 
@@ -102,9 +101,11 @@ def _fields(value: object, names: str, context: str) -> dict:
 
 
 def _number(value: object, name: str) -> float:
-    if type(value) not in (int, float) or not np.isfinite(float(value)):
-        raise ValueError(f"{name} must be a finite JSON number")
-    return float(value)
+    if type(value) in (int, float):
+        number = float(value)
+        if math.isfinite(number):
+            return number
+    raise ValueError(f"{name} must be a finite JSON number")
 
 
 def _geometry(value: object, shape: tuple[int, ...], name: str) -> list:
@@ -213,7 +214,7 @@ class TrackingRecorder:
         self._limit = _index(max_record_chars, "max_record_chars")
         self._count = 0
         self._closed = False
-        self._last_tick = -np.inf
+        self._last_tick = -math.inf
         self._write({**_FORMAT, "metadata": _metadata(dict(metadata or {}))})
 
     def _write(self, record: dict) -> None:
@@ -266,11 +267,12 @@ class TrackingRecordingReader(Iterator[TrackingEvent]):
     def __init__(self, stream: TextIO, *, max_record_chars: int = _MAX_RECORD_CHARS) -> None:
         self._stream = stream
         self._limit = _index(max_record_chars, "max_record_chars")
+        self._decoder = json.JSONDecoder(object_pairs_hook=_object, parse_constant=_reject_constant)
         self._line = 0
         self._count = 0
         self._finished = False
         self._failed = False
-        self._last_tick = -np.inf
+        self._last_tick = -math.inf
         try:
             header = self._read()
             _fields(header, "type format version units orientation clock metadata", "header")
@@ -289,7 +291,11 @@ class TrackingRecordingReader(Iterator[TrackingEvent]):
             raise ValueError("incomplete recording: missing completion marker")
         if len(line) > self._limit:
             raise ValueError("record exceeds max_record_chars")
-        data = json.loads(line, object_pairs_hook=_object, parse_constant=_reject_constant)
+        if isinstance(line, str) and not line.startswith("\ufeff"):
+            data = self._decoder.decode(line)
+        else:
+            # Preserve encoding handling and diagnostics provided by json.loads.
+            data = json.loads(line, object_pairs_hook=_object, parse_constant=_reject_constant)
         if not isinstance(data, dict):
             raise ValueError("record must be an object")
         return data
