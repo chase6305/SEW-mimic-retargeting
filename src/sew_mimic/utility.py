@@ -85,9 +85,20 @@ def is_rotation_matrix(rotation: np.ndarray, tol: float = _ROTATION_TOLERANCE) -
 def _is_proper_rotation(rotation: np.ndarray, tol: float = _ROTATION_TOLERANCE) -> bool:
     """Check orthogonality and determinant for a finite 3-by-3 matrix."""
     gram_error = (rotation.T @ rotation - _IDENTITY_3).ravel(order="K")
-    return bool(
-        np.sqrt(gram_error.dot(gram_error)) <= tol and abs(np.linalg.det(rotation) - 1.0) <= tol
-    )
+    orthogonality_error = np.sqrt(gram_error.dot(gram_error))
+    if not orthogonality_error <= tol:
+        return False
+    if orthogonality_error <= _ROTATION_TOLERANCE / 2 and tol == _ROTATION_TOLERANCE:
+        # The squared singular values lie within tol/2 of one. At the default
+        # tolerance, both (1 +/- tol/2)**1.5 bounds are within tol of one.
+        a00, a01, a02, a10, a11, a12, a20, a21, a22 = map(float, rotation.flat)
+        determinant = (
+            a00 * (a11 * a22 - a12 * a21)
+            - a01 * (a10 * a22 - a12 * a20)
+            + a02 * (a10 * a21 - a11 * a20)
+        )
+        return determinant > 0.0
+    return bool(abs(np.linalg.det(rotation) - 1.0) <= tol)
 
 
 def equivalent_angles_in_limits(

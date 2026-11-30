@@ -30,6 +30,19 @@ def test_rotation_validation():
     assert not is_rotation_matrix(np.full((3, 3), np.nan))
 
 
+def test_rotation_validation_near_default_orthogonality_limit():
+    assert is_rotation_matrix(np.diag([1.0 + 4e-8, 1.0, 1.0]))
+    assert not is_rotation_matrix(np.diag([1.0 + 6e-8, 1.0, 1.0]))
+
+
+def test_rotation_validation_honors_custom_determinant_tolerance():
+    scaled = 2.0 * np.eye(3)
+    reflection = np.diag([1.0, 1.0, -1.0])
+    assert not is_rotation_matrix(scaled, tol=6.0)
+    assert is_rotation_matrix(scaled, tol=8.0)
+    assert is_rotation_matrix(reflection, tol=2.0)
+
+
 def test_equivalent_angles_are_sorted_around_reference():
     values = equivalent_angles_in_limits(0.2, -3 * math.pi, 3 * math.pi, 6.4)
     assert values == pytest.approx([0.2 + 2 * math.pi, 0.2, 0.2 - 2 * math.pi])
