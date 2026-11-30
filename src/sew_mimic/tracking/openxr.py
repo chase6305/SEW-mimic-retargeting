@@ -57,7 +57,8 @@ def _quaternion_rotation(value: np.ndarray) -> np.ndarray:
     if scale < 1e-12:
         raise ValueError("orientation_xyzw must have nonzero norm")
     q = q / scale
-    x, y, z, w = q / np.sqrt(q.dot(q))
+    q /= np.sqrt(q.dot(q))
+    x, y, z, w = map(float, q)
     return np.array(
         [
             [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
