@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from threading import Lock
 
@@ -206,8 +207,11 @@ class TrackingCalibration:
                     raise TrackingUnavailable(f"Position is not currently tracked for {key}")
                 positions.append(joint.position)
             with np.errstate(over="ignore", invalid="ignore"):
-                lengths = [np.linalg.norm(positions[i + 1] - positions[i]) for i in (0, 1)]
-            if any(not np.isfinite(length) or length <= EPS for length in lengths):
+                upper = positions[1] - positions[0]
+                lower = positions[2] - positions[1]
+                upper_length = math.sqrt(float(upper.dot(upper)))
+                lower_length = math.sqrt(float(lower.dot(lower)))
+            if not (EPS < upper_length < math.inf and EPS < lower_length < math.inf):
                 raise TrackingUnavailable(f"Degenerate or nonfinite SEW segments for {side}")
             wrist = frame.joints[f"{side}_wrist"]
             if wrist.orientation is None:

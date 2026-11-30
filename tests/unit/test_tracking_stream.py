@@ -256,6 +256,23 @@ def test_oversized_calibration_transform_is_rejected_before_emitting_pose(frame)
         calibration.to_pose(frame, now=10.02)
 
 
+def test_stream_rejects_composed_rotation_outside_tolerance(frame):
+    # Each input passes validation, but the orthogonality errors add up.
+    rotation = np.diag([1 + 2e-8, 1, 1])
+    calibration = TrackingCalibration(frame.identity, rotation=rotation, left_hand_to_tool=rotation)
+    stream = TrackingPoseStream(calibration)
+    joints = dict(frame.joints)
+    joints["left_wrist"] = replace(joints["left_wrist"], orientation=rotation)
+    assert stream.publish(replace(frame, joints=joints))
+    with pytest.raises(TrackingUnavailable, match="Calibrated pose"):
+        stream.poll(now=10.02)
+    fresh = _advance(frame, sample_time=10.03)
+    assert stream.publish(fresh)
+    np.testing.assert_array_equal(
+        stream.poll(now=10.04).points(), calibration.to_pose(fresh, now=10.04).points()
+    )
+
+
 @pytest.mark.parametrize("active", [True, False])
 @pytest.mark.parametrize("initialized", [True, False])
 def test_bad_mapped_timestamp_reports_fault_without_blocking_clock_recovery(

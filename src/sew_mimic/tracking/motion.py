@@ -55,9 +55,9 @@ class TrackingMotionLimits:
                 for name in ("shoulder", "elbow", "wrist"):
                     key = f"{side}_{name}"
                     # Completeness has already been checked by calibration.
-                    with np.errstate(over="ignore", invalid="ignore"):
-                        delta = frame.joints[key].position - previous.joints[key].position
-                    distance = math.hypot(*delta)
+                    position = frame.joints[key].position
+                    prior_position = previous.joints[key].position
+                    distance = math.dist(position, prior_position)
                     if not math.isfinite(distance) or distance > self.max_joint_speed * dt:
                         raise TrackingUnavailable(
                             f"Tracking position jump at {key} exceeds max_joint_speed"
@@ -72,7 +72,7 @@ class TrackingMotionLimits:
                     relative[0, 2] - relative[2, 0],
                     relative[1, 0] - relative[0, 1],
                 )
-                cosine = 0.5 * (float(np.trace(relative)) - 1.0)
+                cosine = 0.5 * (float(relative.trace()) - 1.0)
                 angle = math.atan2(sine, cosine)
                 if angle > self.max_wrist_angular_speed * dt:
                     raise TrackingUnavailable(

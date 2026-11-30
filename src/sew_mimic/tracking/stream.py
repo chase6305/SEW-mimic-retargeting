@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from threading import Lock
 
 import numpy as np
@@ -67,6 +68,7 @@ class TrackingPoseStream:
             min_cutoff,
             beta,
             derivative_cutoff,
+            validate_rotations=False,  # _transform_frame validates calibrated rotations.
             rotation_config=rotation_config,
             tool_length=calibration.tool_length,
         )
@@ -169,7 +171,7 @@ class TrackingPoseStream:
         frame timestamps when calling this method.
         """
         now = float(now)
-        if not np.isfinite(now):
+        if not math.isfinite(now):
             raise ValueError("now must be finite")
         with self._lock:
             if now < self._last_poll_time:

@@ -110,7 +110,7 @@ class OneEuroFilter:
         """Compute and validate the next state without changing history."""
         timestamp = float(timestamp)
         value = np.asarray(observation, dtype=np.float64)
-        if not np.isfinite(timestamp) or not np.all(np.isfinite(value)):
+        if not math.isfinite(timestamp) or not np.isfinite(value).all():
             raise ValueError("timestamp and observation must be finite")
         if self._timestamp is None:
             return _ValueState(timestamp, value.copy(), value.copy(), np.zeros_like(value))
@@ -178,9 +178,9 @@ class JointRateLimiter:
 def _rotation_quaternion(rotation: np.ndarray) -> np.ndarray:
     """Convert a validated rotation matrix to scalar-first unit quaternion."""
     matrix = np.asarray(rotation, dtype=np.float64)
-    trace = float(np.trace(matrix))
+    trace = float(matrix.trace())
     if trace > 0.0:
-        scale = 2.0 * np.sqrt(trace + 1.0)
+        scale = 2.0 * math.sqrt(trace + 1.0)
         quaternion = np.array(
             [
                 0.25 * scale,
@@ -190,9 +190,9 @@ def _rotation_quaternion(rotation: np.ndarray) -> np.ndarray:
             ]
         )
     else:
-        index = int(np.argmax(np.diag(matrix)))
+        index = int(matrix.diagonal().argmax())
         first, second = (index + 1) % 3, (index + 2) % 3
-        scale = 2.0 * np.sqrt(
+        scale = 2.0 * math.sqrt(
             max(0.0, 1.0 + matrix[index, index] - matrix[first, first] - matrix[second, second])
         )
         quaternion = np.empty(4)
@@ -205,7 +205,7 @@ def _rotation_quaternion(rotation: np.ndarray) -> np.ndarray:
 
 def _quaternion_rotation(quaternion: np.ndarray) -> np.ndarray:
     """Convert a scalar-first unit quaternion to SO(3)."""
-    w, x, y, z = quaternion
+    w, x, y, z = map(float, quaternion)
     return np.array(
         [
             [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w)],
@@ -221,7 +221,7 @@ def _slerp(first: np.ndarray, second: np.ndarray, fraction: float) -> np.ndarray
     if dot < 0.0:
         second = -second
         dot = -dot
-    dot = float(np.clip(dot, -1.0, 1.0))
+    dot = min(dot, 1.0)
     if dot > 0.9995:
         interpolated = first + fraction * (second - first)
         return interpolated / math.sqrt(float(interpolated @ interpolated))
@@ -273,12 +273,14 @@ class OneEuroRotationFilter:
 
     def _prepare(self, timestamp: float, rotation: np.ndarray) -> tuple[_RotationState, np.ndarray]:
         timestamp = float(timestamp)
-        if not np.isfinite(timestamp) or (self.validate_input and not is_rotation_matrix(rotation)):
+        if not math.isfinite(timestamp) or (
+            self.validate_input and not is_rotation_matrix(rotation)
+        ):
             raise ValueError("timestamp must be finite and rotation must be SO(3)")
         quaternion = _rotation_quaternion(rotation)
         if self._timestamp is None:
             return (
-                _RotationState(timestamp, quaternion.copy(), quaternion.copy(), 0.0),
+                _RotationState(timestamp, quaternion, quaternion, 0.0),
                 np.asarray(rotation, dtype=np.float64).copy(),
             )
         assert self._raw_quaternion is not None and self._quaternion is not None
@@ -297,7 +299,7 @@ class OneEuroRotationFilter:
         fraction = _scalar_smoothing_factor(cutoff, dt)
         filtered = _slerp(self._quaternion, quaternion, fraction)
         return (
-            _RotationState(timestamp, quaternion.copy(), filtered, angular_velocity),
+            _RotationState(timestamp, quaternion, filtered, angular_velocity),
             _quaternion_rotation(filtered),
         )
 
@@ -306,8 +308,8 @@ class OneEuroRotationFilter:
 class BimanualPoseFilter:
     """Filter eight bimanual keypoints and both tool orientations coherently.
 
-    ``validate_rotations=False`` removes duplicate SO(3) checks for trusted FK
-    output. Keep the default enabled for measurements from external trackers.
+    ``validate_rotations=False`` removes duplicate SO(3) checks when an upstream
+    component already guarantees valid rotations.
     ``rotation_config`` tunes angular smoothing independently of position.
     With ``tool_length``, filter only the six SEW positions and reconstruct
     virtual +X tool markers from the filtered wrists and orientations.
