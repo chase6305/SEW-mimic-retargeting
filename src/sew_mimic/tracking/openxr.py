@@ -53,11 +53,11 @@ class OpenXRJoint:
 
 def _quaternion_rotation(value: np.ndarray) -> np.ndarray:
     q = _array(value, (4,), "orientation_xyzw")
-    scale = np.max(np.abs(q))
+    scale = np.abs(q).max()
     if scale < 1e-12:
         raise ValueError("orientation_xyzw must have nonzero norm")
     q = q / scale
-    x, y, z, w = q / np.linalg.norm(q)
+    x, y, z, w = q / np.sqrt(q.dot(q))
     return np.array(
         [
             [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
@@ -120,17 +120,18 @@ class OpenXRAdapter:
             if raw_name not in samples:
                 continue
             raw = samples[raw_name]
-            flags = LocationFlags(_index(raw.flags, "location flags"))
+            # Read only known bits without caching arbitrary SDK flag combinations.
+            flags = _index(raw.flags, "location flags")
             position = orientation = None
-            if flags & LocationFlags.POSITION_VALID:
+            if flags & LocationFlags.POSITION_VALID.value:
                 position = self.metres_per_unit * (self.basis @ _array(raw.position, (3,), name))
-            if flags & LocationFlags.ORIENTATION_VALID:
+            if flags & LocationFlags.ORIENTATION_VALID.value:
                 orientation = self.basis @ _quaternion_rotation(raw.orientation_xyzw) @ self.basis.T
             joints[name] = JointSample(
                 position,
                 orientation,
-                position is not None and bool(flags & LocationFlags.POSITION_TRACKED),
-                orientation is not None and bool(flags & LocationFlags.ORIENTATION_TRACKED),
+                position is not None and bool(flags & LocationFlags.POSITION_TRACKED.value),
+                orientation is not None and bool(flags & LocationFlags.ORIENTATION_TRACKED.value),
             )
         return TrackingFrame(
             identity, sequence, sample_time, received_time, joints, active, confidence

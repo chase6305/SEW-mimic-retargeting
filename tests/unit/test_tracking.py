@@ -97,6 +97,23 @@ def test_decoder_does_not_read_invalid_sdk_components(frame):
     assert result.confidence is None
 
 
+def test_decoder_ignores_and_does_not_cache_unknown_location_bits(frame):
+    adapter = OpenXRAdapter({"wrist": "wrist"})
+    flags = (1 << 61) | LocationFlags.POSITION_VALID.value | LocationFlags.POSITION_TRACKED.value
+    flags_before = LocationFlags._value2member_map_.copy()
+    result = adapter.decode(
+        {"wrist": OpenXRJoint([0, 0, -1], None, flags)},
+        identity=frame.identity,
+        sequence=2,
+        sample_time=10,
+        received_time=10.01,
+    ).joints["wrist"]
+    np.testing.assert_array_equal(result.position, [1, 0, 0])
+    assert result.position_tracked
+    assert result.orientation is None
+    assert LocationFlags._value2member_map_ == flags_before
+
+
 def test_inactive_body_does_not_read_stale_valid_bits_or_confidence(frame):
     result = OpenXRAdapter({"wrist": "wrist"}).decode(
         {"wrist": OpenXRJoint([np.nan] * 3, [np.nan] * 4, 15)},

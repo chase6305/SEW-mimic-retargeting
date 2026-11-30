@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import operator
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -14,7 +15,7 @@ from ..utility import is_rotation_matrix
 
 def _array(value: np.ndarray, shape: tuple[int, ...], name: str) -> np.ndarray:
     result = np.array(value, dtype=np.float64, copy=True)
-    if result.shape != shape or not np.all(np.isfinite(result)):
+    if result.shape != shape or not np.isfinite(result).all():
         raise ValueError(f"{name} must be a finite array of shape {shape}")
     result.flags.writeable = False
     return result
@@ -108,14 +109,14 @@ class TrackingFrame:
         object.__setattr__(self, "sequence", _index(self.sequence, "sequence"))
         for name in ("sample_time", "received_time"):
             value = float(getattr(self, name))
-            if not np.isfinite(value):
+            if not math.isfinite(value):
                 raise ValueError(f"{name} must be finite")
             object.__setattr__(self, name, value)
         if not isinstance(self.active, (bool, np.bool_)):
             raise ValueError("active must be a boolean")
         if self.confidence is not None:
             value = float(self.confidence)
-            if not np.isfinite(value) or not 0.0 <= value <= 1.0:
+            if not 0.0 <= value <= 1.0:
                 raise ValueError("confidence must be between zero and one, or None")
             object.__setattr__(self, "confidence", value)
         joints = dict(self.joints)
